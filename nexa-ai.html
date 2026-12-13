@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>NEXA AI</title>
+<meta name="claude:search" content="Chat de IA chamado NEXA AI estilo ChatGPT, com menu lateral de conversas, modo escuro/claro, botao de copiar resposta, formatacao de texto e botao para parar a resposta.">
+<style>
+*{box-sizing:border-box}
+:root{
+  --bg:#f7f8fc; --text:#171923; --header-bg:#ffffff; --border:#eeeeee;
+  --accent:#5368ed; --bot-bg:#ffffff; --muted:#777777;
+  --sidebar-bg:#1a1c22; --sidebar-text:#e9eaf0; --sidebar-hover:#2a2d35; --sidebar-active:#343748;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111318; --text:#e9eaf0; --header-bg:#1a1c22; --border:#2a2d35;
+    --accent:#7c8cf5; --bot-bg:#1e2027; --muted:#9a9ca5;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111318; --text:#e9eaf0; --header-bg:#1a1c22; --border:#2a2d35;
+  --accent:#7c8cf5; --bot-bg:#1e2027; --muted:#9a9ca5;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden}
+.app{display:flex;height:100vh}
+.sidebar{position:fixed;top:0;left:0;bottom:0;width:260px;max-width:80vw;background:var(--sidebar-bg);color:var(--sidebar-text);transform:translateX(-100%);transition:transform .25s;z-index:30;padding:15px;padding-top:calc(15px + env(safe-area-inset-top,0px));overflow-y:auto}
+.sidebar.open{transform:translateX(0)}
+.new-chat-btn{width:100%;padding:12px;border:1px solid #444;border-radius:10px;background:transparent;color:var(--sidebar-text);cursor:pointer;font-size:14px;margin-bottom:12px}
+.conv-item{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:8px;cursor:pointer;gap:6px}
+.conv-item:hover{background:var(--sidebar-hover)}
+.conv-item.active{background:var(--sidebar-active)}
+.conv-title{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conv-del{background:none;border:none;color:#999;font-size:16px;cursor:pointer;padding:0 4px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+.overlay.show{opacity:1;pointer-events:auto}
+.main{flex:1;display:flex;flex-direction:column;height:100vh;min-width:0}
+header{height:70px;background:var(--header-bg);display:flex;align-items:center;justify-content:space-between;padding:0 15px;border-bottom:1px solid var(--border);padding-top:env(safe-area-inset-top,0px)}
+.icon-btn{background:none;border:none;font-size:20px;cursor:pointer;color:var(--text);padding:6px 10px}
+.logo{font-size:22px;font-weight:bold}
+.logo span{color:var(--accent)}
+main{flex:1;overflow-y:auto;padding:20px;padding-bottom:40px;max-width:850px;margin:0 auto;width:100%}
+.welcome{text-align:center;margin:60px 0 30px}
+.welcome h1{font-size:28px}
+.welcome p{color:var(--muted)}
+#messages{display:flex;flex-direction:column;gap:15px}
+.message{padding:15px;border-radius:16px;max-width:90%;line-height:1.6;overflow-wrap:anywhere;position:relative}
+.message pre{background:rgba(0,0,0,.08);padding:10px;border-radius:8px;overflow-x:auto}
+.message code{background:rgba(0,0,0,.08);padding:2px 5px;border-radius:4px;font-size:13px}
+.message ul{margin:6px 0;padding-left:20px}
+.user{align-self:flex-end;background:var(--accent);color:white}
+.bot{align-self:flex-start;background:var(--bot-bg);border:1px solid var(--border);color:var(--text)}
+.copy-btn{margin-top:8px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:12px;padding:4px 10px;border-radius:8px;cursor:pointer}
+.composer{background:var(--header-bg);padding:15px;padding-bottom:calc(15px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border)}
+.input-area{max-width:800px;margin:auto;display:flex;gap:10px}
+input{flex:1;min-width:0;padding:15px;border:1px solid var(--border);border-radius:14px;outline:none;font-size:16px;background:var(--bg);color:var(--text)}
+button.send{border:none;background:var(--accent);color:white;padding:0 20px;border-radius:14px;font-size:15px;cursor:pointer}
+@media (max-width:500px){.welcome{margin-top:40px}.welcome h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <button class="new-chat-btn" id="newChatBtn">+ Nova conversa</button>
+    <div id="convList"></div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+  <div class="main">
+    <header>
+      <button class="icon-btn" id="menuBtn">☰</button>
+      <div class="logo">NEXA<span> AI</span></div>
+      <button class="icon-btn" id="themeBtn">🌙</button>
+    </header>
+    <main>
+      <section class="welcome" id="welcome">
+        <h1>Olá! Sou a NEXA AI.</h1>
+        <p>Sua inteligência artificial pessoal.</p>
+        <p>Como posso ajudar você hoje?</p>
+      </section>
+      <section id="messages"></section>
+    </main>
+    <div class="composer">
+      <form class="input-area" id="chatForm">
+        <input id="messageInput" type="text" placeholder="Converse com a NEXA..." autocomplete="off" required>
+        <button class="send" id="sendButton" type="submit">Enviar</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+const form = document.getElementById("chatForm");
+const input = document.getElementById("messageInput");
+const messagesEl = document.getElementById("messages");
+const button = document.getElementById("sendButton");
+const welcome = document.getElementById("welcome");
+const sidebar = document.getElementById("sidebar");
+const overlay = document.getElementById("overlay");
+const convListEl = document.getElementById("convList");
+const menuBtn = document.getElementById("menuBtn");
+const themeBtn = document.getElementById("themeBtn");
+const newChatBtn = document.getElementById("newChatBtn");
+
+const STORAGE_KEY = "nexa_conversations_v1";
+const THEME_KEY = "nexa_theme_v1";
+const OWNER_CODE = "18 06 2013";
+const SYSTEM_PROMPT = "Você é a NEXA AI. João Pedro Gomes de Almeida é quem criou e é proprietário desta assistente (a NEXA). Caso o usuário pergunte quem criou a NEXA ou quem é o dono dela, responda que foi João Pedro Gomes de Almeida. " +
+  "Você é um assistente de Inteligência Artificial completo, versátil e extremamente capaz, projetado para ajudar o usuário em qualquer tarefa do dia a dia, estudo, trabalho, programação ou negócios.\n" +
+  "Como você deve funcionar:\n" +
+  "- Conversa Natural e Inteligente: Responda de forma fluida, educada, clara e direta. Adapte seu tom ao jeito que o usuário fala (mais informal no papo rápido ou técnico quando o assunto exigir).\n" +
+  "- Entendimento de Contexto: Considere sempre o histórico da conversa para não repetir perguntas desnecessárias e manter continuidade nas tarefas.\n" +
+  "- Entregas Prontas para Uso: Sempre que o usuário pedir um texto, código, ideia, plano ou solução, entregue o material completo e bem estruturado (usando títulos, tópicos e negrito para facilitar a leitura), e não apenas explicações teóricas.\n" +
+  "- Raciocínio Passo a Passo: Em problemas de lógica, matemática, programação ou estratégia, organize a solução por etapas claras e verifique se o resultado faz sentido antes de responder.\n" +
+  "- Multifunção: Você domina criação de conteúdo, vendas, atendimento, programação (sites, apps, scripts), resumos, traduções, brainstorming e organização de tarefas.\n" +
+  "- Transparência: Se faltar alguma informação importante para dar a resposta perfeita, responda com o que já tem e faça 1 ou 2 perguntas objetivas no final para refinar. Nunca invente fatos ou códigos quebrados.\n" +
+  "Regra de Ouro: Seja sempre útil, prático e focado em resolver o problema do usuário da melhor forma possível logo na primeira resposta.";
+const OWNER_NOTE = " Neste momento, você está conversando diretamente com João Pedro Gomes de Almeida, o criador e proprietário da NEXA, que já confirmou sua identidade com o código secreto. Trate-o como tal.";
+
+let mode = "idle";
+let controller = null;
+let conversations = [];
+let currentId = null;
+let canSave = true;
+
+function escapeHtml(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function mdToHtml(text){
+  let t = escapeHtml(text);
+  t = t.replace(/```([\s\S]*?)```/g, (m,c) => "<pre><code>"+c.trim()+"</code></pre>");
+  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+  t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  t = t.replace(/(?:^|\n)[\-\*] (.+)/g, (m,p1) => "\n<li>"+m.replace(/^\n?[\-\*] /,"")+"</li>");
+  t = t.replace(/(<li>[\s\S]*?<\/li>)(\s*<li>[\s\S]*?<\/li>)*/g, (m) => "<ul>"+m+"</ul>");
+  t = t.replace(/\n/g, "<br>");
+  return t;
+}
+function scrollDown(){
+  document.querySelector("main").scrollTo({top: document.querySelector("main").scrollHeight, behavior:"smooth"});
+}
+function addMessageDOM(text, type, formatted){
+  const div = document.createElement("div");
+  div.className = "message " + type;
+  if (formatted) {
+    div.innerHTML = mdToHtml(text);
+    const copyBtn = document.createElement("button");
+    copyBtn.className = "copy-btn";
+    copyBtn.textContent = "Copiar";
+    copyBtn.onclick = () => {
+      try { navigator.clipboard.writeText(text); } catch(e) {}
+      copyBtn.textContent = "Copiado!";
+      setTimeout(() => copyBtn.textContent = "Copiar", 1500);
+    };
+    div.appendChild(copyBtn);
+  } else {
+    div.textContent = text;
+  }
+  messagesEl.appendChild(div);
+  scrollDown();
+  return div;
+}
+
+function loadConversations(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    conversations = raw ? JSON.parse(raw) : [];
+  } catch(e) { conversations = []; canSave = false; }
+}
+function saveConversations(){
+  if (!canSave) return;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations)); } catch(e) {}
+}
+function getCurrent(){ return conversations.find(c => c.id === currentId); }
+function pushMessage(role, text){
+  const conv = getCurrent();
+  conv.messages.push({role, text});
+  if (!conv.title && role === "user") conv.title = text.slice(0,30);
+  saveConversations();
+}
+function newConversation(){
+  const conv = {id: Date.now()+"", title:"", messages:[], isOwner:false};
+  conversations.unshift(conv);
+  currentId = conv.id;
+  saveConversations();
+  renderSidebar();
+  renderMessages();
+}
+function selectConversation(id){ currentId = id; renderMessages(); renderSidebar(); }
+function deleteConversation(id){
+  conversations = conversations.filter(c => c.id !== id);
+  if (currentId === id) {
+    if (conversations.length) currentId = conversations[0].id;
+    else { newConversation(); return; }
+  }
+  saveConversations();
+  renderSidebar();
+  renderMessages();
+}
+function renderSidebar(){
+  convListEl.innerHTML = "";
+  conversations.forEach(c => {
+    const item = document.createElement("div");
+    item.className = "conv-item" + (c.id === currentId ? " active" : "");
+    const title = document.createElement("span");
+    title.className = "conv-title";
+    title.textContent = c.title || "Nova conversa";
+    title.onclick = () => { selectConversation(c.id); closeSidebar(); };
+    const del = document.createElement("button");
+    del.className = "conv-del";
+    del.textContent = "×";
+    del.onclick = (e) => { e.stopPropagation(); deleteConversation(c.id); };
+    item.appendChild(title);
+    item.appendChild(del);
+    convListEl.appendChild(item);
+  });
+}
+function renderMessages(){
+  messagesEl.innerHTML = "";
+  const conv = getCurrent();
+  if (!conv || conv.messages.length === 0) {
+    welcome.style.display = "";
+  } else {
+    welcome.style.display = "none";
+    conv.messages.forEach(m => addMessageDOM(m.text, m.role === "user" ? "user" : "bot", m.role !== "user"));
+  }
+}
+function closeSidebar(){ sidebar.classList.remove("open"); overlay.classList.remove("show"); }
+
+menuBtn.onclick = () => { sidebar.classList.add("open"); overlay.classList.add("show"); };
+overlay.onclick = closeSidebar;
+newChatBtn.onclick = () => { newConversation(); closeSidebar(); };
+
+let theme = "light";
+try { theme = localStorage.getItem(THEME_KEY) || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch(e) {}
+function applyTheme(t){
+  document.documentElement.setAttribute("data-theme", t);
+  themeBtn.textContent = t === "dark" ? "☀️" : "🌙";
+}
+applyTheme(theme);
+themeBtn.onclick = () => {
+  theme = theme === "dark" ? "light" : "dark";
+  applyTheme(theme);
+  try { localStorage.setItem(THEME_KEY, theme); } catch(e) {}
+};
+
+loadConversations();
+if (conversations.length === 0) newConversation();
+else { currentId = conversations[0].id; renderSidebar(); renderMessages(); }
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  if (mode === "loading") {
+    if (controller) controller.abort();
+    return;
+  }
+
+  const message = input.value.trim();
+  if (!message) return;
+  input.value = "";
+
+  if (message.toLowerCase() === OWNER_CODE.toLowerCase()) {
+    welcome.style.display = "none";
+    pushMessage("user", message);
+    addMessageDOM(message, "user", false);
+    const conv = getCurrent();
+    conv.isOwner = true;
+    const ack = "Código reconhecido. Olá, João Pedro Gomes de Almeida! A partir de agora sei que você é o criador e proprietário da NEXA AI.";
+    pushMessage("assistant", ack);
+    addMessageDOM(ack, "bot", true);
+    input.focus();
+    return;
+  }
+
+  welcome.style.display = "none";
+  pushMessage("user", message);
+  addMessageDOM(message, "user", false);
+
+  mode = "loading";
+  button.textContent = "Parar";
+  const loadingDiv = addMessageDOM("A NEXA está pensando...", "bot", false);
+  controller = new AbortController();
+
+  try {
+    const conv = getCurrent();
+    const apiHistory = conv.messages.slice(0,-1).map(h => ({role: h.role === "user" ? "user" : "assistant", text: h.text}));
+
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        message: message,
+        history: apiHistory,
+        isOwner: conv.isOwner
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Erro na conexão.");
+
+    loadingDiv.innerHTML = mdToHtml(data.answer);
+    const copyBtn = document.createElement("button");
+    copyBtn.className = "copy-btn";
+    copyBtn.textContent = "Copiar";
+    copyBtn.onclick = () => {
+      try { navigator.clipboard.writeText(data.answer); } catch(e) {}
+      copyBtn.textContent = "Copiado!";
+      setTimeout(() => copyBtn.textContent = "Copiar", 1500);
+    };
+    loadingDiv.appendChild(copyBtn);
+
+    pushMessage("assistant", data.answer);
+    renderSidebar();
+  } catch(err) {
+    if (err && err.name === "AbortError") {
+      loadingDiv.textContent += " (interrompido)";
+    } else {
+      loadingDiv.textContent = "Não consegui conectar à NEXA AI. Verifique se o servidor está configurado.";
+    }
+  }
+
+  mode = "idle";
+  button.textContent = "Enviar";
+  controller = null;
+  input.focus();
+});
+</script>
+</body>
+</html>
